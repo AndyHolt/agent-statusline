@@ -66,6 +66,8 @@ Release profile: `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, `strip =
 - No `.claude/` settings committed; local-only permissions stay in `settings.local.json` (gitignored).
 
 ## Order of work (each a commit-sized change, left uncommitted for review per AGENTS.md)
+> **Status 2026-12-21:** steps 0–4 implemented; `make check` passes locally. CI not yet exercised (needs a pushed PR). `cargo deny` not run locally (not installed).
+
 
 0. **Move this plan into the repo** as `.agents/plans/dev-environment-scaffold.md` (viewmd convention; cross-harness, version-controlled). Tick off steps there as they complete; AGENTS.md points to `.agents/plans/`. Nothing stays in `~/.claude/plans` as the source of truth.
 1. Cargo/Rust config + toolchain + `lib.rs` stub test + fixtures + hygiene files + LICENSE
