@@ -2,5 +2,27 @@
 name = "agent-statusline"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.100"
+description = "Fast, configurable status lines for coding agents (Claude Code, Antigravity, Pi)"
+license = "MIT"
+repository = "https://github.com/AndyHolt/agent-statusline"
+readme = "README.md"
+keywords = ["statusline", "claude-code", "cli"]
+categories = ["command-line-utilities"]
 
 [dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+
+# Status lines run every second: optimise for start-up time and binary size.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
