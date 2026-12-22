@@ -1,5 +1,9 @@
 //! Fast, configurable status lines for coding agents.
 
+pub mod error;
+pub mod input;
+pub mod session;
+
 /// Name of the crate, used in diagnostics.
 #[must_use]
 pub const fn name() -> &'static str {

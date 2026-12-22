@@ -58,7 +58,7 @@ Never run `git commit`, amend, tag, push or rewrite history unless explicitly in
 
 - **Never fail loudly.** The output is shown in a live UI. On malformed or missing input, print a short degraded line and exit 0. No panics in non-test code (`unwrap`/`expect` are for tests only); the release profile aborts on panic.
 - **Fast.** The target is low single-digit milliseconds per run. No network, no subprocesses (including `git`) and no transcript scanning on the hot path. Avoid heavyweight dependencies (async runtimes, regex) without a measured reason.
-- **Input is untrusted and evolving.** Treat every field as optional, ignore unknown fields (never `deny_unknown_fields`) and handle `null`. Do not trust paths or strings from the payload; never invoke a shell.
+- **Input is untrusted and evolving.** Treat every field as optional, ignore unknown fields (never `deny_unknown_fields`) and handle `null`. Do not trust paths or strings from the payload; never invoke a shell. Accept the widest plausible forms of each field at the input boundary and convert them once into narrow types; code beyond the adapter never handles raw input (see "Parse, don't validate" in `docs/design.md`).
 - **Deterministic.** Inject the current time into logic rather than calling `SystemTime::now()` deep inside it.
 - Use the agent-provided data (for Claude Code, `prompt_cache.expires_at`) rather than re-deriving it from transcripts or hard-coded TTLs.
 
@@ -68,7 +68,9 @@ Never run `git commit`, amend, tag, push or rewrite history unless explicitly in
 - Errors: `thiserror` in the library, `anyhow` only in `main`.
 - Use British spelling in prose, comments and messages. Keep American spelling for external APIs and field names (`color`, JSON keys).
 - Comments explain intent and non-obvious constraints, not what the code does. Remove dead code.
-- Add a dependency only when the standard library is insufficient, and justify it in the change summary. Keep `Cargo.lock` committed and up to date.
+- Write idiomatic Rust: cut with the grain of the language and its ecosystem. When code starts to accumulate workarounds and exceptions (lint suppressions, fighting the type system or borrow checker, hand-rolled handling of edge cases), stop and ask whether there is a more idiomatic, well-trodden path before pressing on.
+- Prefer small, well-established, well-maintained crates over hand-rolling fiddly logic. Be cautious about heavy dependencies, especially any with a runtime or start-up cost (see "Fast"). Justify each new dependency in the change summary and make sure `make deny` passes. Keep `Cargo.lock` committed and up to date.
+- Keep `#[allow]` rare, scoped as narrowly as possible (a statement, not a function or module) and accompanied by the reason it is sound.
 
 ### Testing
 
@@ -87,6 +89,7 @@ Never run `git commit`, amend, tag, push or rewrite history unless explicitly in
 
 - Read relevant code, tests and docs before proposing changes; confirm scope and avoid unrelated refactors.
 - Prefer the smallest change that completely solves the problem.
+- If this file, `docs/`, a plan or existing code seems to contradict the idiomatic-Rust and dependency guidance above (for example "no dependency" or "hand-rolled" decisions, or blanket lint suppressions), do not silently follow or override it. Flag the conflict in the change summary and ask which should win.
 - Do not fabricate APIs, agent payload fields or test results. Verify against the agent's documentation or a real payload, and record sources in `docs/design.md`.
 - Keep README, CLI help, `docs/` and this file consistent with behaviour.
 - If a requirement is ambiguous and the choice affects behaviour or architecture, ask first; record minor assumptions.

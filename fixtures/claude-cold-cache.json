@@ -1,0 +1,26 @@
+{
+  "cwd": "/home/user/project",
+  "session_id": "abc123",
+  "model": {
+    "id": "claude-opus-5-5",
+    "display_name": "Opus"
+  },
+  "version": "2.1.352",
+  "context_window": {
+    "total_input_tokens": 15500,
+    "total_output_tokens": 1200,
+    "context_window_size": 200000,
+    "used_percentage": 8,
+    "remaining_percentage": 92
+  },
+  "prompt_cache": {
+    "warm": false,
+    "caching_observed": true,
+    "ttl": "5m",
+    "expires_at": null,
+    "requests": 14,
+    "misses": 1,
+    "hit_ratio": 0.8,
+    "recache_tokens_if_cold": 15500
+  }
+}
