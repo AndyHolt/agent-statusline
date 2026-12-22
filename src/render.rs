@@ -25,10 +25,9 @@ const CACHE_COLD: &str = "❄️ cold";
 /// Prefix for a warm cache.
 const CACHE_HOT: &str = "🔥";
 
-/// Remaining seconds above which the cache is comfortably warm.
-const HEALTHY_ABOVE: u64 = 120;
-/// Remaining seconds below which the cache is critical; between this and
-/// `HEALTHY_ABOVE` (inclusive) it is a warning.
+/// Remaining seconds below which the cache is a warning rather than healthy.
+const WARNING_BELOW: u64 = 120;
+/// Remaining seconds below which the cache is critical rather than a warning.
 const CRITICAL_BELOW: u64 = 30;
 
 /// What a coloured piece of text means, independent of how it is drawn.
@@ -110,12 +109,12 @@ fn paint(text: &str, tone: Tone, style: Style) -> String {
 
 /// Tone for a countdown with `remaining` seconds left.
 const fn countdown_tone(remaining: u64) -> Tone {
-    if remaining > HEALTHY_ABOVE {
-        Tone::Healthy
-    } else if remaining < CRITICAL_BELOW {
+    if remaining < CRITICAL_BELOW {
         Tone::Critical
-    } else {
+    } else if remaining < WARNING_BELOW {
         Tone::Warning
+    } else {
+        Tone::Healthy
     }
 }
 
@@ -302,7 +301,8 @@ mod tests {
         };
         let cases = [
             (warm(121), "\x1b[32m🔥 2:01\x1b[0m"),
-            (warm(120), "\x1b[33m🔥 2:00\x1b[0m"),
+            (warm(120), "\x1b[32m🔥 2:00\x1b[0m"),
+            (warm(119), "\x1b[33m🔥 1:59\x1b[0m"),
             (warm(30), "\x1b[33m🔥 0:30\x1b[0m"),
             (warm(29), "\x1b[31m🔥 0:29\x1b[0m"),
             (warm(1), "\x1b[31m🔥 0:01\x1b[0m"),
