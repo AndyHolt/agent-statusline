@@ -30,6 +30,11 @@ const WARNING_BELOW: u64 = 120;
 /// Remaining seconds below which the cache is critical rather than a warning.
 const CRITICAL_BELOW: u64 = 30;
 
+/// Context usage (whole percent) from which the context is a warning.
+const CONTEXT_WARNING_FROM: u128 = 70;
+/// Context usage (whole percent) from which the context is critical.
+const CONTEXT_CRITICAL_FROM: u128 = 90;
+
 /// What a coloured piece of text means, independent of how it is drawn.
 ///
 /// Segments choose a tone; only [`Tone::sgr`] knows the actual colours, so a
@@ -70,7 +75,7 @@ pub struct Style {
 pub fn render(session: &Session, now: u64, style: &Style) -> String {
     [
         model_segment(session),
-        context_segment(session.context),
+        context_segment(session.context, *style),
         cache_segment(session.cache, now, *style),
     ]
     .join(SEPARATOR)
@@ -83,7 +88,7 @@ fn model_segment(session: &Session) -> String {
         .unwrap_or_else(|| MODEL_UNKNOWN.to_owned())
 }
 
-fn context_segment(context: Context) -> String {
+fn context_segment(context: Context, style: Style) -> String {
     match (context.used, context.window) {
         (None, None) => CONTEXT_UNKNOWN.to_owned(),
         (Some(used), None) => format!("{} / {UNKNOWN_FIGURE}", compact(used)),
@@ -91,10 +96,26 @@ fn context_segment(context: Context) -> String {
         (Some(used), Some(window)) => {
             let figures = format!("{} / {}", compact(used), compact(window));
             match percentage(used, window) {
-                Some(percent) => format!("{figures} ({percent}%)"),
+                Some(percent) => paint(
+                    &format!("{figures} ({percent}%)"),
+                    context_tone(percent),
+                    style,
+                ),
                 None => figures,
             }
         }
+    }
+}
+
+/// Tone for a context that is `percent` full. Judged on the displayed
+/// (rounded) figure so the colour never disagrees with the number.
+const fn context_tone(percent: u128) -> Tone {
+    if percent >= CONTEXT_CRITICAL_FROM {
+        Tone::Critical
+    } else if percent >= CONTEXT_WARNING_FROM {
+        Tone::Warning
+    } else {
+        Tone::Healthy
     }
 }
 
@@ -290,6 +311,42 @@ mod tests {
             ..Session::default()
         };
         assert!(!render(&session, 0, &Style { colour: false }).contains('\x1b'));
+    }
+
+    #[test]
+    fn context_colours() {
+        let on = Style { colour: true };
+        let context = |used| Context {
+            used: Some(used),
+            window: Some(1_000),
+        };
+        let cases = [
+            (context(0), "\x1b[32m0 / 1k (0%)\x1b[0m"),
+            (context(694), "\x1b[32m694 / 1k (69%)\x1b[0m"),
+            (context(695), "\x1b[33m695 / 1k (70%)\x1b[0m"),
+            (context(894), "\x1b[33m894 / 1k (89%)\x1b[0m"),
+            (context(895), "\x1b[31m895 / 1k (90%)\x1b[0m"),
+            (context(1_500), "\x1b[31m1.5k / 1k (150%)\x1b[0m"),
+            // No percentage means no judgement, so no colour.
+            (
+                Context {
+                    used: Some(5),
+                    window: Some(0),
+                },
+                "5 / 0",
+            ),
+            (
+                Context {
+                    used: None,
+                    window: Some(1_000),
+                },
+                "? / 1k",
+            ),
+            (Context::default(), "Context not known"),
+        ];
+        for (ctx, expected) in cases {
+            assert_eq!(context_segment(ctx, on), expected, "{ctx:?}");
+        }
     }
 
     #[test]
