@@ -59,7 +59,7 @@ Derived rules for the Claude adapter:
 - **Model:** `display_name` if non-empty, else `model.id` if non-empty, else unknown.
 - **Context:** `used` and `window` are mapped independently, so partial knowledge is preserved.
 - **Cache state**, in order: `prompt_cache` absent or `null` => `Unknown`; `caching_observed == false` => `NotObserved`; `warm == false` => `Cold`; `warm == true` => `Warm { expires_at }` (`None` when `expires_at` is `null`/absent, which the docs do not describe for a warm cache; shown as hot with unknown time). A missing `warm` is *unspecified* and is treated as `Cold` (not known to be warm). A missing `caching_observed` is not `false`, so it does not mean `NotObserved`.
-- Numbers outside the unsigned range (negative, fractional, non-finite) are treated as unknown rather than clamped.
+- Numeric fields are read permissively, per "Parse, don't validate" under Decisions: integral floats such as `15500.0` are accepted as whole numbers (whether or not Claude Code currently sends them). Numbers outside the unsigned range (negative, fractional, non-finite) are treated as unknown rather than clamped.
 
 Segment fallback wording (constants in the renderer, covered by tests):
 
@@ -89,6 +89,7 @@ Pi has no command-based status line as far as we could verify. It uses TypeScrip
 
 ## Decisions
 
+- **Parse, don't validate:** the payloads agents pass in are not stable, so adapters make no assumptions about the type or shape of any field and accept the widest, most general forms (for example integral floats where an integer is expected, `null`, or a value of the wrong type). All of that tolerance lives at the input boundary: each adapter turns the payload into narrowly typed, well-defined values (`Option<u64>`, enums, non-empty labels) once, during deserialisation. Code beyond the adapter, including the `Session` model and the renderer, receives only those types and never re-checks raw input. Anything that cannot be read as the expected type becomes unknown (`None`), never a clamped or guessed value.
 - **Internal model:** a normalised `Session` struct, populated by one input adapter per agent (`--input claude|agy|pi`). Claude first.
 - **Crates:** `clap` (derive), `serde` + `serde_json`, `toml`, `thiserror`/`anyhow`. Hand-rolled ANSI, honouring `NO_COLOR`. `std::time::SystemTime`, no `chrono`.
 - **Release profile:** fat LTO, one codegen unit, `panic = "abort"`, stripped.

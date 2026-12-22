@@ -58,7 +58,7 @@ Never run `git commit`, amend, tag, push or rewrite history unless explicitly in
 
 - **Never fail loudly.** The output is shown in a live UI. On malformed or missing input, print a short degraded line and exit 0. No panics in non-test code (`unwrap`/`expect` are for tests only); the release profile aborts on panic.
 - **Fast.** The target is low single-digit milliseconds per run. No network, no subprocesses (including `git`) and no transcript scanning on the hot path. Avoid heavyweight dependencies (async runtimes, regex) without a measured reason.
-- **Input is untrusted and evolving.** Treat every field as optional, ignore unknown fields (never `deny_unknown_fields`) and handle `null`. Do not trust paths or strings from the payload; never invoke a shell.
+- **Input is untrusted and evolving.** Treat every field as optional, ignore unknown fields (never `deny_unknown_fields`) and handle `null`. Do not trust paths or strings from the payload; never invoke a shell. Accept the widest plausible forms of each field at the input boundary and convert them once into narrow types; code beyond the adapter never handles raw input (see "Parse, don't validate" in `docs/design.md`).
 - **Deterministic.** Inject the current time into logic rather than calling `SystemTime::now()` deep inside it.
 - Use the agent-provided data (for Claude Code, `prompt_cache.expires_at`) rather than re-deriving it from transcripts or hard-coded TTLs.
 

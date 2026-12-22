@@ -45,8 +45,10 @@ struct Model {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 struct ContextWindow {
-    context_window_size: Option<Value>,
-    total_input_tokens: Option<Value>,
+    #[serde(deserialize_with = "lenient_u64")]
+    context_window_size: Option<u64>,
+    #[serde(deserialize_with = "lenient_u64")]
+    total_input_tokens: Option<u64>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -56,7 +58,8 @@ struct PromptCache {
     warm: Option<bool>,
     #[serde(deserialize_with = "lenient")]
     caching_observed: Option<bool>,
-    expires_at: Option<Value>,
+    #[serde(deserialize_with = "lenient_u64")]
+    expires_at: Option<u64>,
 }
 
 /// Parses a Claude Code status line payload into a [`Session`].
@@ -76,10 +79,18 @@ pub fn parse(input: &str) -> Result<Session, Error> {
     Ok(payload.into_session())
 }
 
+/// Deserialises a non-negative whole number, mapping anything else to `None`.
+fn lenient_u64<'de, D>(deserializer: D) -> Result<Option<u64>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    Ok(non_negative_integer(&Value::deserialize(deserializer)?))
+}
+
 /// A non-negative whole number, or `None`. Accepts integral floats such as
-/// `15500.0`; never clamps or truncates.
-fn non_negative_integer(value: Option<&Value>) -> Option<u64> {
-    let number = value?.as_number()?;
+/// `15500.0` (the payload is read permissively); never clamps or truncates.
+fn non_negative_integer(value: &Value) -> Option<u64> {
+    let number = value.as_number()?;
     if let Some(n) = number.as_u64() {
         return Some(n);
     }
@@ -103,8 +114,8 @@ impl Payload {
         let context = self
             .context_window
             .map_or_else(Context::default, |c| Context {
-                used: non_negative_integer(c.total_input_tokens.as_ref()),
-                window: non_negative_integer(c.context_window_size.as_ref()),
+                used: c.total_input_tokens,
+                window: c.context_window_size,
             });
 
         let cache = self.prompt_cache.map_or(CacheState::Unknown, |c| {
@@ -112,7 +123,7 @@ impl Payload {
                 CacheState::NotObserved
             } else if c.warm == Some(true) {
                 CacheState::Warm {
-                    expires_at: non_negative_integer(c.expires_at.as_ref()),
+                    expires_at: c.expires_at,
                 }
             } else {
                 CacheState::Cold
