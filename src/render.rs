@@ -25,15 +25,38 @@ const CACHE_COLD: &str = "❄️ cold";
 /// Prefix for a warm cache.
 const CACHE_HOT: &str = "🔥";
 
-/// Remaining seconds above which the countdown is green.
-const GREEN_ABOVE: u64 = 120;
-/// Remaining seconds from which the countdown is yellow; below is red.
-const YELLOW_FROM: u64 = 30;
+/// Remaining seconds above which the cache is comfortably warm.
+const HEALTHY_ABOVE: u64 = 120;
+/// Remaining seconds from which the cache is merely a warning; below is critical.
+const WARNING_FROM: u64 = 30;
 
-const GREEN: &str = "32";
-const YELLOW: &str = "33";
-const RED: &str = "31";
-const DIM: &str = "2";
+/// What a coloured piece of text means, independent of how it is drawn.
+///
+/// Segments choose a tone; only [`Tone::sgr`] knows the actual colours, so a
+/// different scheme or user configuration changes one mapping.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tone {
+    /// All is well.
+    Healthy,
+    /// Needs attention soon.
+    Warning,
+    /// Needs attention now.
+    Critical,
+    /// De-emphasised: nothing to act on.
+    Muted,
+}
+
+impl Tone {
+    /// ANSI SGR parameter for the default colour scheme.
+    const fn sgr(self) -> &'static str {
+        match self {
+            Self::Healthy => "32",
+            Self::Warning => "33",
+            Self::Critical => "31",
+            Self::Muted => "2",
+        }
+    }
+}
 
 /// How the line is presented.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -75,23 +98,23 @@ fn context_segment(context: Context) -> String {
     }
 }
 
-/// Wraps `text` in the SGR `code` when colour is on.
-fn paint(text: &str, code: &str, style: Style) -> String {
+/// Wraps `text` in the colour for `tone` when colour is on.
+fn paint(text: &str, tone: Tone, style: Style) -> String {
     if style.colour {
-        format!("\x1b[{code}m{text}\x1b[0m")
+        format!("\x1b[{}m{text}\x1b[0m", tone.sgr())
     } else {
         text.to_owned()
     }
 }
 
-/// Colour for a countdown with `remaining` seconds left.
-const fn countdown_colour(remaining: u64) -> &'static str {
-    if remaining > GREEN_ABOVE {
-        GREEN
-    } else if remaining >= YELLOW_FROM {
-        YELLOW
+/// Tone for a countdown with `remaining` seconds left.
+const fn countdown_tone(remaining: u64) -> Tone {
+    if remaining > HEALTHY_ABOVE {
+        Tone::Healthy
+    } else if remaining >= WARNING_FROM {
+        Tone::Warning
     } else {
-        RED
+        Tone::Critical
     }
 }
 
@@ -99,18 +122,18 @@ fn cache_segment(cache: CacheState, now: u64, style: Style) -> String {
     match cache {
         CacheState::Unknown => CACHE_NONE_YET.to_owned(),
         CacheState::NotObserved => CACHE_NOT_OBSERVED.to_owned(),
-        CacheState::Cold => paint(CACHE_COLD, DIM, style),
+        CacheState::Cold => paint(CACHE_COLD, Tone::Muted, style),
         CacheState::Warm { expires_at: None } => format!("{CACHE_HOT} {UNKNOWN_FIGURE}"),
         // Expiry at or before now means cold even if the agent still says warm.
         CacheState::Warm {
             expires_at: Some(expires_at),
-        } if expires_at <= now => paint(CACHE_COLD, DIM, style),
+        } if expires_at <= now => paint(CACHE_COLD, Tone::Muted, style),
         CacheState::Warm {
             expires_at: Some(expires_at),
         } => {
             let remaining = expires_at - now;
             let text = format!("{CACHE_HOT} {}", countdown(remaining));
-            paint(&text, countdown_colour(remaining), style)
+            paint(&text, countdown_tone(remaining), style)
         }
     }
 }
