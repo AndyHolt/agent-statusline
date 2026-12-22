@@ -25,6 +25,16 @@ const CACHE_COLD: &str = "❄️ cold";
 /// Prefix for a warm cache.
 const CACHE_HOT: &str = "🔥";
 
+/// Remaining seconds above which the countdown is green.
+const GREEN_ABOVE: u64 = 120;
+/// Remaining seconds from which the countdown is yellow; below is red.
+const YELLOW_FROM: u64 = 30;
+
+const GREEN: &str = "32";
+const YELLOW: &str = "33";
+const RED: &str = "31";
+const DIM: &str = "2";
+
 /// How the line is presented.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Style {
@@ -34,11 +44,11 @@ pub struct Style {
 
 /// Renders the status line for `session`.
 #[must_use]
-pub fn render(session: &Session, now: u64, _style: &Style) -> String {
+pub fn render(session: &Session, now: u64, style: &Style) -> String {
     [
         model_segment(session),
         context_segment(session.context),
-        cache_segment(session.cache, now),
+        cache_segment(session.cache, now, *style),
     ]
     .join(SEPARATOR)
 }
@@ -65,19 +75,43 @@ fn context_segment(context: Context) -> String {
     }
 }
 
-fn cache_segment(cache: CacheState, now: u64) -> String {
+/// Wraps `text` in the SGR `code` when colour is on.
+fn paint(text: &str, code: &str, style: Style) -> String {
+    if style.colour {
+        format!("\x1b[{code}m{text}\x1b[0m")
+    } else {
+        text.to_owned()
+    }
+}
+
+/// Colour for a countdown with `remaining` seconds left.
+const fn countdown_colour(remaining: u64) -> &'static str {
+    if remaining > GREEN_ABOVE {
+        GREEN
+    } else if remaining >= YELLOW_FROM {
+        YELLOW
+    } else {
+        RED
+    }
+}
+
+fn cache_segment(cache: CacheState, now: u64, style: Style) -> String {
     match cache {
         CacheState::Unknown => CACHE_NONE_YET.to_owned(),
         CacheState::NotObserved => CACHE_NOT_OBSERVED.to_owned(),
-        CacheState::Cold => CACHE_COLD.to_owned(),
+        CacheState::Cold => paint(CACHE_COLD, DIM, style),
         CacheState::Warm { expires_at: None } => format!("{CACHE_HOT} {UNKNOWN_FIGURE}"),
         // Expiry at or before now means cold even if the agent still says warm.
         CacheState::Warm {
             expires_at: Some(expires_at),
-        } if expires_at <= now => CACHE_COLD.to_owned(),
+        } if expires_at <= now => paint(CACHE_COLD, DIM, style),
         CacheState::Warm {
             expires_at: Some(expires_at),
-        } => format!("{CACHE_HOT} {}", countdown(expires_at - now)),
+        } => {
+            let remaining = expires_at - now;
+            let text = format!("{CACHE_HOT} {}", countdown(remaining));
+            paint(&text, countdown_colour(remaining), style)
+        }
     }
 }
 
@@ -216,7 +250,51 @@ mod tests {
             ),
         ];
         for (cache, expected) in cases {
-            assert_eq!(cache_segment(cache, NOW), expected, "{cache:?}");
+            assert_eq!(
+                cache_segment(cache, NOW, Style::default()),
+                expected,
+                "{cache:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn colour_off_emits_no_escapes() {
+        let session = Session {
+            cache: CacheState::Warm {
+                expires_at: Some(500),
+            },
+            ..Session::default()
+        };
+        assert!(!render(&session, 0, &Style { colour: false }).contains('\x1b'));
+    }
+
+    #[test]
+    fn cache_colours() {
+        const NOW: u64 = 1_000;
+        let on = Style { colour: true };
+        let warm = |remaining| CacheState::Warm {
+            expires_at: Some(NOW + remaining),
+        };
+        let cases = [
+            (warm(121), "\x1b[32m🔥 2:01\x1b[0m"),
+            (warm(120), "\x1b[33m🔥 2:00\x1b[0m"),
+            (warm(30), "\x1b[33m🔥 0:30\x1b[0m"),
+            (warm(29), "\x1b[31m🔥 0:29\x1b[0m"),
+            (warm(1), "\x1b[31m🔥 0:01\x1b[0m"),
+            (CacheState::Cold, "\x1b[2m❄️ cold\x1b[0m"),
+            (
+                CacheState::Warm {
+                    expires_at: Some(NOW),
+                },
+                "\x1b[2m❄️ cold\x1b[0m",
+            ),
+            (CacheState::Unknown, "no cache yet"),
+            (CacheState::NotObserved, "n/a"),
+            (CacheState::Warm { expires_at: None }, "🔥 ?"),
+        ];
+        for (cache, expected) in cases {
+            assert_eq!(cache_segment(cache, NOW, on), expected, "{cache:?}");
         }
     }
 
