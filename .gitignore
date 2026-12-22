@@ -1,1 +1,6 @@
 /target
+.DS_Store
+*.profraw
+.env
+.env.*
+.claude/settings.local.json
