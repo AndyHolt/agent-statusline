@@ -4,9 +4,11 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 const BIN: &str = env!("CARGO_BIN_EXE_agent-statusline");
+const DEGRADED: &str = "statusline: [could not read data]";
 
 struct Output {
     stdout: String,
+    stderr: String,
     code: Option<i32>,
 }
 
@@ -25,6 +27,7 @@ fn run(args: &[&str], envs: &[(&str, &str)], stdin: &[u8]) -> Output {
     let out = child.wait_with_output().unwrap();
     Output {
         stdout: String::from_utf8(out.stdout).unwrap(),
+        stderr: String::from_utf8(out.stderr).unwrap(),
         code: out.status.code(),
     }
 }
@@ -70,9 +73,35 @@ fn colour_is_on_by_default_and_off_by_flag_or_environment() {
 }
 
 #[test]
-fn missing_fields_render_fallbacks() {
+fn bad_input_degrades_with_exit_zero() {
+    let oversize = vec![b' '; 1024 * 1024 + 1];
+    let cases: [(&str, &[u8]); 6] = [
+        ("empty", b""),
+        ("invalid utf-8", &[0xff, 0xfe, 0xfd]),
+        ("malformed json", b"{\"model\": "),
+        ("not an object", b"[1, 2]"),
+        ("oversize", &oversize),
+        ("json null", b"null"),
+    ];
+    for (name, input) in cases {
+        let out = run(&[], &[], input);
+        assert_eq!(out.code, Some(0), "{name}");
+        assert_eq!(out.stdout, format!("{DEGRADED}\n"), "{name}");
+    }
+}
+
+#[test]
+fn oversize_input_explains_on_stderr_only() {
+    let out = run(&[], &[], &vec![b' '; 1024 * 1024 + 1]);
+    assert!(out.stderr.contains("exceeds"), "{}", out.stderr);
+    assert!(!out.stdout.contains("exceeds"));
+}
+
+#[test]
+fn missing_fields_render_fallbacks_not_degraded_line() {
     let out = run(&["--no-color"], &[], b"{}");
     assert_eq!(out.code, Some(0));
+    assert_ne!(out.stdout.trim_end(), DEGRADED);
     assert!(out.stdout.contains("not known"), "{}", out.stdout);
 }
 

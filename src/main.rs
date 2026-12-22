@@ -1,12 +1,12 @@
 //! Thin binary wrapper: arguments, stdin, the clock and stdout only.
 
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use agent_statusline::input::claude;
-use agent_statusline::render::{self, Style};
-use anyhow::{Context, bail};
+use agent_statusline::DEGRADED_LINE;
+use agent_statusline::render::Style;
+use anyhow::Context;
 use clap::{Parser, ValueEnum};
 
 /// Largest payload read from stdin. Real payloads are a few kilobytes.
@@ -31,22 +31,22 @@ struct Args {
     no_color: bool,
 }
 
-/// Reads at most [`MAX_INPUT_BYTES`] from stdin.
-fn read_stdin() -> anyhow::Result<String> {
+/// Reads at most [`MAX_INPUT_BYTES`] from stdin; `None` means it was larger.
+fn read_stdin() -> anyhow::Result<Option<Vec<u8>>> {
     let mut buf = Vec::new();
     io::stdin()
         .lock()
         .take(MAX_INPUT_BYTES + 1)
         .read_to_end(&mut buf)
         .context("failed to read stdin")?;
-    if buf.len() as u64 > MAX_INPUT_BYTES {
-        bail!("input exceeds {MAX_INPUT_BYTES} bytes");
-    }
-    String::from_utf8(buf).context("input is not valid UTF-8")
+    Ok((buf.len() as u64 <= MAX_INPUT_BYTES).then_some(buf))
 }
 
-fn run(args: &Args) -> anyhow::Result<String> {
-    let input = read_stdin()?;
+fn build_line(args: &Args) -> anyhow::Result<String> {
+    let Some(input) = read_stdin()? else {
+        eprintln!("agent-statusline: input exceeds {MAX_INPUT_BYTES} bytes");
+        return Ok(DEGRADED_LINE.to_owned());
+    };
     // A flag wins over the environment; the default is colour on.
     let no_color_env = std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty());
     let style = Style {
@@ -56,22 +56,18 @@ fn run(args: &Args) -> anyhow::Result<String> {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
-    let session = match args.input {
-        InputKind::Claude => claude::parse(&input)?,
-    };
-    Ok(render::render(&session, now, &style))
+    match args.input {
+        InputKind::Claude => Ok(agent_statusline::status_line_claude(&input, now, &style)),
+    }
 }
 
 fn main() -> ExitCode {
     let args = Args::parse();
-    match run(&args) {
-        Ok(line) => {
-            println!("{line}");
-            ExitCode::SUCCESS
-        }
-        Err(err) => {
-            eprintln!("agent-statusline: {err:#}");
-            ExitCode::FAILURE
-        }
-    }
+    let line = build_line(&args).unwrap_or_else(|err| {
+        eprintln!("agent-statusline: {err:#}");
+        DEGRADED_LINE.to_owned()
+    });
+    // The status line is best effort: a closed stdout must not turn into a failure.
+    let _ = writeln!(io::stdout().lock(), "{line}");
+    ExitCode::SUCCESS
 }
