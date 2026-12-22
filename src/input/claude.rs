@@ -302,6 +302,50 @@ mod tests {
     }
 
     #[test]
+    fn edge_case_fixtures() {
+        let ctx = |used| Context {
+            used: Some(used),
+            window: Some(200_000),
+        };
+        let warm = CacheState::Warm {
+            expires_at: Some(4_102_444_800),
+        };
+        let cases = [
+            (
+                include_str!("../../fixtures/claude-cold-cache.json"),
+                ctx(15_500),
+                CacheState::Cold,
+            ),
+            (
+                include_str!("../../fixtures/claude-no-cache-yet.json"),
+                ctx(0),
+                CacheState::Unknown,
+            ),
+            (
+                include_str!("../../fixtures/claude-caching-not-observed.json"),
+                ctx(15_500),
+                CacheState::NotObserved,
+            ),
+            (
+                include_str!("../../fixtures/claude-post-compact.json"),
+                ctx(0),
+                warm,
+            ),
+            (
+                include_str!("../../fixtures/claude-one-hour-ttl.json"),
+                ctx(15_500),
+                warm,
+            ),
+        ];
+        for (json, context, cache) in cases {
+            let parsed = session(json);
+            assert_eq!(parsed.model.as_deref(), Some("Opus"));
+            assert_eq!(parsed.context, context);
+            assert_eq!(parsed.cache, cache);
+        }
+    }
+
+    #[test]
     fn empty_object_is_entirely_unknown() {
         assert_eq!(session("{}"), Session::default());
     }
