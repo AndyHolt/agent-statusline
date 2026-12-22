@@ -4,7 +4,7 @@
 //! Every segment is always present; unknown data renders as an explicit
 //! fallback, never as a zero (see `docs/design.md`).
 
-use crate::session::{Context, Session};
+use crate::session::{CacheState, Context, Session};
 
 /// Text between segments.
 const SEPARATOR: &str = " | ";
@@ -13,8 +13,17 @@ const SEPARATOR: &str = " | ";
 const MODEL_UNKNOWN: &str = "Model not known";
 /// Context segment when neither used nor window is known.
 const CONTEXT_UNKNOWN: &str = "Context not known";
-/// Placeholder for a single unknown context figure.
+/// Placeholder for a single unknown figure.
 const UNKNOWN_FIGURE: &str = "?";
+/// Cache segment when the agent has not reported cache data yet.
+const CACHE_NONE_YET: &str = "no cache yet";
+/// Cache segment when caching is off or not reported by the provider.
+const CACHE_NOT_OBSERVED: &str = "n/a";
+/// Cache segment when the cache has expired. Symbols are not colour, so they
+/// are shown regardless of `NO_COLOR`.
+const CACHE_COLD: &str = "❄️ cold";
+/// Prefix for a warm cache.
+const CACHE_HOT: &str = "🔥";
 
 /// How the line is presented.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -25,8 +34,13 @@ pub struct Style {
 
 /// Renders the status line for `session`.
 #[must_use]
-pub fn render(session: &Session, _now: u64, _style: &Style) -> String {
-    [model_segment(session), context_segment(session.context)].join(SEPARATOR)
+pub fn render(session: &Session, now: u64, _style: &Style) -> String {
+    [
+        model_segment(session),
+        context_segment(session.context),
+        cache_segment(session.cache, now),
+    ]
+    .join(SEPARATOR)
 }
 
 fn model_segment(session: &Session) -> String {
@@ -48,6 +62,32 @@ fn context_segment(context: Context) -> String {
                 None => figures,
             }
         }
+    }
+}
+
+fn cache_segment(cache: CacheState, now: u64) -> String {
+    match cache {
+        CacheState::Unknown => CACHE_NONE_YET.to_owned(),
+        CacheState::NotObserved => CACHE_NOT_OBSERVED.to_owned(),
+        CacheState::Cold => CACHE_COLD.to_owned(),
+        CacheState::Warm { expires_at: None } => format!("{CACHE_HOT} {UNKNOWN_FIGURE}"),
+        // Expiry at or before now means cold even if the agent still says warm.
+        CacheState::Warm {
+            expires_at: Some(expires_at),
+        } if expires_at <= now => CACHE_COLD.to_owned(),
+        CacheState::Warm {
+            expires_at: Some(expires_at),
+        } => format!("{CACHE_HOT} {}", countdown(expires_at - now)),
+    }
+}
+
+/// Formats seconds as `m:ss`, or `h:mm:ss` from one hour.
+fn countdown(seconds: u64) -> String {
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if hours == 0 {
+        format!("{minutes}:{seconds:02}")
+    } else {
+        format!("{hours}:{minutes:02}:{seconds:02}")
     }
 }
 
@@ -115,42 +155,121 @@ mod tests {
     }
 
     #[test]
+    fn countdown_formats_boundaries() {
+        for (seconds, expected) in [
+            (1, "0:01"),
+            (59, "0:59"),
+            (252, "4:12"),
+            (3_599, "59:59"),
+            (3_600, "1:00:00"),
+            (3_725, "1:02:05"),
+        ] {
+            assert_eq!(countdown(seconds), expected, "{seconds}");
+        }
+    }
+
+    #[test]
+    fn cache_states() {
+        const NOW: u64 = 1_000;
+        let cases = [
+            (CacheState::Unknown, "no cache yet"),
+            (CacheState::NotObserved, "n/a"),
+            (CacheState::Cold, "❄️ cold"),
+            (CacheState::Warm { expires_at: None }, "🔥 ?"),
+            (
+                CacheState::Warm {
+                    expires_at: Some(NOW + 252),
+                },
+                "🔥 4:12",
+            ),
+            (
+                CacheState::Warm {
+                    expires_at: Some(NOW + 1),
+                },
+                "🔥 0:01",
+            ),
+            // Expiring exactly now is cold, not "0:00 hot".
+            (
+                CacheState::Warm {
+                    expires_at: Some(NOW),
+                },
+                "❄️ cold",
+            ),
+            (
+                CacheState::Warm {
+                    expires_at: Some(NOW - 1),
+                },
+                "❄️ cold",
+            ),
+            (
+                CacheState::Warm {
+                    expires_at: Some(0),
+                },
+                "❄️ cold",
+            ),
+            // One-hour TTL.
+            (
+                CacheState::Warm {
+                    expires_at: Some(NOW + 3_600),
+                },
+                "🔥 1:00:00",
+            ),
+        ];
+        for (cache, expected) in cases {
+            assert_eq!(cache_segment(cache, NOW), expected, "{cache:?}");
+        }
+    }
+
+    #[test]
+    fn full_line_from_fixtures() {
+        let cases = [
+            ("claude-cold-cache", "❄️ cold"),
+            ("claude-no-cache-yet", "no cache yet"),
+            ("claude-caching-not-observed", "n/a"),
+        ];
+        for (name, cache) in cases {
+            let payload = std::fs::read_to_string(format!("fixtures/{name}.json")).unwrap();
+            assert!(line(&payload).ends_with(&format!(" | {cache}")), "{name}");
+        }
+    }
+
+    #[test]
     fn model_and_context_lines() {
         let cases = [
             (
                 r#"{"model":{"display_name":"Opus"},"context_window":{"total_input_tokens":15500,"context_window_size":200000}}"#,
-                "Opus | 15.5k / 200k (8%)",
+                "Opus | 15.5k / 200k (8%) | no cache yet",
             ),
-            ("{}", "Model not known | Context not known"),
+            ("{}", "Model not known | Context not known | no cache yet"),
             (
                 r#"{"model":{"id":"claude-x"},"context_window":{"context_window_size":200000}}"#,
-                "claude-x | ? / 200k",
+                "claude-x | ? / 200k | no cache yet",
             ),
             (
                 r#"{"context_window":{"total_input_tokens":15500}}"#,
-                "Model not known | 15.5k / ?",
+                "Model not known | 15.5k / ? | no cache yet",
             ),
             (
                 r#"{"context_window":{"total_input_tokens":null,"context_window_size":null}}"#,
-                "Model not known | Context not known",
+                "Model not known | Context not known | no cache yet",
             ),
             // Explicit zeros are values, not unknowns.
             (
                 r#"{"context_window":{"total_input_tokens":0,"context_window_size":200000}}"#,
-                "Model not known | 0 / 200k (0%)",
+                "Model not known | 0 / 200k (0%) | no cache yet",
             ),
             // A zero window has no defined percentage.
             (
                 r#"{"context_window":{"total_input_tokens":0,"context_window_size":0}}"#,
-                "Model not known | 0 / 0",
+                "Model not known | 0 / 0 | no cache yet",
             ),
             (
                 r#"{"context_window":{"total_input_tokens":300000,"context_window_size":200000}}"#,
-                "Model not known | 300k / 200k (150%)",
+                "Model not known | 300k / 200k (150%) | no cache yet",
             ),
             (
                 r#"{"context_window":{"total_input_tokens":1,"context_window_size":0}}"#,
-                "Model not known | 1 / 0",
+                "Model not known | 1 / 0 | no cache yet",
             ),
         ];
         for (payload, expected) in cases {
