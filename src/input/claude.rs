@@ -5,6 +5,7 @@
 //! treated as unknown rather than failing the whole parse. Field semantics are
 //! recorded in `docs/design.md`.
 
+use num_traits::ToPrimitive;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
@@ -75,21 +76,18 @@ pub fn parse(input: &str) -> Result<Session, Error> {
     Ok(payload.into_session())
 }
 
-/// A non-negative whole number, or `None`. Never clamps or truncates.
-#[allow(
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss
-)]
-fn token_count(value: Option<&Value>) -> Option<u64> {
+/// A non-negative whole number, or `None`. Accepts integral floats such as
+/// `15500.0`; never clamps or truncates.
+fn non_negative_integer(value: Option<&Value>) -> Option<u64> {
     let number = value?.as_number()?;
     if let Some(n) = number.as_u64() {
         return Some(n);
     }
-    // Accept integral floats such as `15500.0`; reject negatives, fractions
-    // and anything outside the exactly representable `u64` range.
     let f = number.as_f64()?;
-    (f.is_finite() && f >= 0.0 && f.fract() == 0.0 && f < u64::MAX as f64).then_some(f as u64)
+    // `to_u64` rejects NaN, infinities, negatives and overflow, but truncates
+    // fractions, so those are excluded first. NaN and infinities have no
+    // fractional part to compare and fall out here too.
+    if f.fract() == 0.0 { f.to_u64() } else { None }
 }
 
 fn non_empty(value: Option<String>) -> Option<String> {
@@ -105,8 +103,8 @@ impl Payload {
         let context = self
             .context_window
             .map_or_else(Context::default, |c| Context {
-                used: token_count(c.total_input_tokens.as_ref()),
-                window: token_count(c.context_window_size.as_ref()),
+                used: non_negative_integer(c.total_input_tokens.as_ref()),
+                window: non_negative_integer(c.context_window_size.as_ref()),
             });
 
         let cache = self.prompt_cache.map_or(CacheState::Unknown, |c| {
@@ -114,7 +112,7 @@ impl Payload {
                 CacheState::NotObserved
             } else if c.warm == Some(true) {
                 CacheState::Warm {
-                    expires_at: token_count(c.expires_at.as_ref()),
+                    expires_at: non_negative_integer(c.expires_at.as_ref()),
                 }
             } else {
                 CacheState::Cold
@@ -238,6 +236,11 @@ mod tests {
             (
                 r#"{"context_window":{"total_input_tokens":1e30,"context_window_size":18446744073709551615}}"#,
                 ctx(None, Some(u64::MAX)),
+            ),
+            // 2^64 is the first float that does not fit in a `u64`.
+            (
+                r#"{"context_window":{"total_input_tokens":18446744073709551616.0,"context_window_size":1.5}}"#,
+                ctx(None, None),
             ),
             (
                 r#"{"context_window":{"total_input_tokens":-0.0}}"#,
