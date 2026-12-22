@@ -11,14 +11,14 @@ The repository is at the scaffolding stage: tooling and documentation exist, fea
 Read before changing behaviour:
 
 - `docs/design.md`: research findings, input schemas and design decisions
-- `.agents/plans/`: durable plans and roadmap. A plan is intent, not evidence that a feature exists; check the code and tests.
+- `docs/roadmap.md`: roadmap. `.agents/plans/`: durable plans. A plan is intent, not evidence that a feature exists; check the code and tests.
 
 ## Repository structure
 
 - `src/lib.rs`: logic (parsing, normalisation, rendering); keep it testable and free of I/O
 - `src/main.rs`: thin binary wrapper (arguments, stdin/stdout, exit codes)
 - `fixtures/`: sample agent payloads used by tests, `make run` and `make bench`
-- `docs/`: design notes; `.agents/plans/`: plans and roadmap
+- `docs/`: design notes and roadmap; `.agents/plans/`: plans
 - `.github/workflows/ci.yml`: CI; `.pre-commit-config.yaml`: repository checks (run with `prek`)
 
 ## Development commands

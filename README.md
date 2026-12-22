@@ -4,7 +4,7 @@ A fast, configurable status line generator for coding agents: Claude Code first,
 
 It exists to answer one question while you work: **is my prompt cache still hot?** With API-priced Claude Code and a five-minute cache, it is cheaper to `/clear` than to continue a long conversation whose cache has gone cold.
 
-> **Status:** scaffolding only. The development environment is in place; the status line itself is not implemented yet. See [`.agents/plans/roadmap.md`](.agents/plans/roadmap.md).
+> **Status:** scaffolding only. The development environment is in place; the status line itself is not implemented yet. See [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Planned v0.1 output
 
