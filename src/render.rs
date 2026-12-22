@@ -26,9 +26,9 @@ const CACHE_COLD: &str = "❄️ cold";
 const CACHE_HOT: &str = "🔥";
 
 /// Remaining seconds below which the cache is a warning rather than healthy.
-const WARNING_BELOW: u64 = 120;
+const CACHE_WARNING_BELOW: u64 = 120;
 /// Remaining seconds below which the cache is critical rather than a warning.
-const CRITICAL_BELOW: u64 = 30;
+const CACHE_CRITICAL_BELOW: u64 = 30;
 
 /// Context usage (whole percent) from which the context is a warning.
 const CONTEXT_WARNING_FROM: u128 = 70;
@@ -130,9 +130,9 @@ fn paint(text: &str, tone: Tone, style: Style) -> String {
 
 /// Tone for a countdown with `remaining` seconds left.
 const fn countdown_tone(remaining: u64) -> Tone {
-    if remaining < CRITICAL_BELOW {
+    if remaining < CACHE_CRITICAL_BELOW {
         Tone::Critical
-    } else if remaining < WARNING_BELOW {
+    } else if remaining < CACHE_WARNING_BELOW {
         Tone::Warning
     } else {
         Tone::Healthy
