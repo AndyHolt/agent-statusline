@@ -4,13 +4,14 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Major updates match no group, so each gets its own PR.
     groups:
-      actions:
-        patterns: ['*']
+      actions-minor-patch:
+        update-types: ['minor', 'patch']
   - package-ecosystem: cargo
     directory: /
     schedule:
       interval: weekly
     groups:
-      cargo:
-        patterns: ['*']
+      cargo-minor-patch:
+        update-types: ['minor', 'patch']
