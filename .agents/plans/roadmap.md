@@ -11,6 +11,10 @@ Status: scaffolding complete; no feature code yet.
 - [ ] `clap` interface (`--input`, `--config`)
 - [ ] Benchmark (`make bench`) and record the result here
 
+## CI follow-ups
+
+- [ ] Re-enable `macos-latest` in the `build-test` matrix in `.github/workflows/ci.yml`. It was dropped because GitHub-hosted macOS arm64 runners have had a capacity shortage since Nov 2026 (jobs cancelled after 15 minutes without a runner; see actions/runner-images#15291). Until then nothing builds on macOS, which matters for a local-machine tool. If capacity stays poor, run macOS on a schedule or on `main` only, not as a PR check.
+
 ## Later
 
 - TOML config: segment order, formats, thresholds, styles
