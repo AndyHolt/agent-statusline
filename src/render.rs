@@ -27,8 +27,9 @@ const CACHE_HOT: &str = "🔥";
 
 /// Remaining seconds above which the cache is comfortably warm.
 const HEALTHY_ABOVE: u64 = 120;
-/// Remaining seconds from which the cache is merely a warning; below is critical.
-const WARNING_FROM: u64 = 30;
+/// Remaining seconds below which the cache is critical; between this and
+/// `HEALTHY_ABOVE` (inclusive) it is a warning.
+const CRITICAL_BELOW: u64 = 30;
 
 /// What a coloured piece of text means, independent of how it is drawn.
 ///
@@ -111,10 +112,10 @@ fn paint(text: &str, tone: Tone, style: Style) -> String {
 const fn countdown_tone(remaining: u64) -> Tone {
     if remaining > HEALTHY_ABOVE {
         Tone::Healthy
-    } else if remaining >= WARNING_FROM {
-        Tone::Warning
-    } else {
+    } else if remaining < CRITICAL_BELOW {
         Tone::Critical
+    } else {
+        Tone::Warning
     }
 }
 
