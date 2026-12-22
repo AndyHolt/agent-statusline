@@ -2,6 +2,7 @@
 
 pub mod error;
 pub mod input;
+pub mod render;
 pub mod session;
 
 /// Name of the crate, used in diagnostics.
