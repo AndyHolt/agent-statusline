@@ -1,14 +1,14 @@
 # Roadmap
 
-Status: scaffolding complete; no feature code yet.
+Status: v0.1 feature-complete except the benchmark record.
 
 ## v0.1: Claude Code, cache-aware
 
-- [ ] Parse the Claude Code payload into a normalised `Session` (tolerant of missing and `null` fields)
-- [ ] Segments: model, context (used / available), cache (hot/cold with time remaining, TTL aware)
-- [ ] Colour thresholds for the cache countdown; `NO_COLOR`
-- [ ] Degraded output on bad input; exit code 0
-- [ ] `clap` interface (`--input`, `--config`)
+- [x] Parse the Claude Code payload into a normalised `Session` (tolerant of missing and `null` fields)
+- [x] Segments: model, context (used / available), cache (hot/cold with time remaining, TTL aware)
+- [x] Colour thresholds for the cache countdown; `NO_COLOR`
+- [x] Degraded output on bad input; exit code 0
+- [x] `clap` interface (`--input`, `--no-color`); `--config` moves to the TOML config plan
 - [ ] Benchmark (`make bench`) and record the result here
 
 ## CI follow-ups
