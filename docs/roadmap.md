@@ -8,7 +8,7 @@ Status: v0.1 feature-complete.
 - [x] Segments: model, context (used / available), cache (hot/cold with time remaining, TTL aware)
 - [x] Colour thresholds for the cache countdown; `NO_COLOR`
 - [x] Degraded output on bad input; exit code 0
-- [x] `clap` interface (`--input`, `--no-color`); `--config` moves to the TOML config plan
+- [x] `clap` interface (`--agent`, `--no-color`); `--config` moves to the TOML config plan
 - [x] Benchmark (`make bench`) and record the result here
 
 ### v0.1 benchmark

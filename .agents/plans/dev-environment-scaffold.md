@@ -16,7 +16,7 @@ This plan covers **scaffolding only** (dev env + agentic env + recorded design d
 
 **Antigravity (`agy`):** native command hook, same shape as Claude Code (`~/.gemini/antigravity-cli/settings.json` -> `statusLine{type:"command",command,...}`, JSON on stdin, 300ms throttle, 5s kill, no timer). Payload mirrors Claude's (`model`, `context_window`) but **has no `prompt_cache`** — cache countdown would need transcript/state; unverified. Source: antigravity.google/docs/cli/statusline.
 **Pi:** no command hook; TypeScript extensions (`ctx.ui.setFooter`). Needs a thin TS shim that pipes Claude-shaped JSON to our binary (existing community shims: `pi-statusline`, `pi-cc-status`). Pi extension API details unverified — revisit when we get there.
-=> Design: internal normalised `Session` struct + per-harness input adapters (`--input claude|agy|pi`), Claude adapter first.
+=> Design: internal normalised `Session` struct + per-harness input adapters (`--agent claude|agy|pi`), Claude adapter first.
 
 **Crate decisions (clear answers, no need to ask):**
 | Need | Choice | Why |

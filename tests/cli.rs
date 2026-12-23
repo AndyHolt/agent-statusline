@@ -106,8 +106,16 @@ fn missing_fields_render_fallbacks_not_degraded_line() {
 }
 
 #[test]
-fn unsupported_input_kind_is_rejected() {
-    let out = run(&["--input", "pi"], &[], b"{}");
+fn unsupported_agent_is_rejected() {
+    let out = run(&["--agent", "pi"], &[], b"{}");
     assert_ne!(out.code, Some(0));
     assert_eq!(out.stdout, "");
+}
+
+#[test]
+fn short_agent_flag_matches_long_flag() {
+    let long = run(&["--agent", "claude", "--no-color"], &[], b"{}");
+    let short = run(&["-a", "claude", "--no-color"], &[], b"{}");
+    assert_eq!(short.code, Some(0));
+    assert_eq!(short.stdout, long.stdout);
 }

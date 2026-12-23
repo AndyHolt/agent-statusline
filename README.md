@@ -21,12 +21,12 @@ If stdin is empty, not UTF-8, not a JSON object or larger than 1 MiB, the output
 ## Usage
 
 ```text
-agent-statusline [--input claude] [--no-color] < payload.json
+agent-statusline [-a|--agent claude] [--no-color] < payload.json
 ```
 
 | Option | Meaning |
 |---|---|
-| `--input <agent>` | Agent that produced the input. Only `claude` (the default) is supported. |
+| `-a`, `--agent <agent>` | Coding agent that produced the input. Only `claude` (the default) is supported. |
 | `--no-color` | Disable ANSI colour. |
 
 Colour is on by default and is disabled by `--no-color` or by a non-empty `NO_COLOR` environment variable. The hot and cold symbols are not colour and are always shown. There is no config file yet; segment order and thresholds are fixed.
