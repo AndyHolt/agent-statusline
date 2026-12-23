@@ -1,8 +1,9 @@
 //! Renders a [`Session`] as a single status line.
 //!
 //! Pure: the clock is passed in, nothing is read from the environment.
-//! Every segment is always present; unknown data renders as an explicit
-//! fallback, never as a zero (see `docs/design.md`).
+//! Segments are always present, except the cache segment for agents that have
+//! no cache state to report; unknown data renders as an explicit fallback,
+//! never as a zero (see `docs/design.md`).
 
 use crate::session::{CacheState, Context, Session};
 
@@ -74,10 +75,13 @@ pub struct Style {
 #[must_use]
 pub fn render(session: &Session, now: u64, style: &Style) -> String {
     [
-        model_segment(session),
-        context_segment(session.context, *style),
+        Some(model_segment(session)),
+        Some(context_segment(session.context, *style)),
         cache_segment(session.cache, now, *style),
     ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
     .join(SEPARATOR)
 }
 
@@ -139,8 +143,10 @@ const fn countdown_tone(remaining: u64) -> Tone {
     }
 }
 
-fn cache_segment(cache: CacheState, now: u64, style: Style) -> String {
-    match cache {
+/// The cache segment, or `None` when the agent has no cache state to show.
+fn cache_segment(cache: CacheState, now: u64, style: Style) -> Option<String> {
+    let text = match cache {
+        CacheState::NotApplicable => return None,
         CacheState::Unknown => CACHE_NONE_YET.to_owned(),
         CacheState::NotObserved => CACHE_NOT_OBSERVED.to_owned(),
         CacheState::Cold => paint(CACHE_COLD, Tone::Muted, style),
@@ -156,7 +162,8 @@ fn cache_segment(cache: CacheState, now: u64, style: Style) -> String {
             let text = format!("{CACHE_HOT} {}", countdown(remaining));
             paint(&text, countdown_tone(remaining), style)
         }
-    }
+    };
+    Some(text)
 }
 
 /// Formats seconds as `m:ss`, or `h:mm:ss` from one hour.
@@ -295,11 +302,31 @@ mod tests {
         ];
         for (cache, expected) in cases {
             assert_eq!(
-                cache_segment(cache, NOW, Style::default()),
-                expected,
+                cache_segment(cache, NOW, Style::default()).as_deref(),
+                Some(expected),
                 "{cache:?}"
             );
         }
+    }
+
+    #[test]
+    fn not_applicable_cache_omits_segment_and_separator() {
+        assert_eq!(
+            cache_segment(CacheState::NotApplicable, 0, Style::default()),
+            None
+        );
+        let session = Session {
+            model: Some(String::from("Gemini")),
+            context: Context {
+                used: Some(15_200),
+                window: Some(1_048_576),
+            },
+            cache: CacheState::NotApplicable,
+        };
+        assert_eq!(
+            render(&session, 0, &Style::default()),
+            "Gemini | 15.2k / 1M (1%)"
+        );
     }
 
     #[test]
@@ -375,7 +402,11 @@ mod tests {
             (CacheState::Warm { expires_at: None }, "🔥 ?"),
         ];
         for (cache, expected) in cases {
-            assert_eq!(cache_segment(cache, NOW, on), expected, "{cache:?}");
+            assert_eq!(
+                cache_segment(cache, NOW, on).as_deref(),
+                Some(expected),
+                "{cache:?}"
+            );
         }
     }
 

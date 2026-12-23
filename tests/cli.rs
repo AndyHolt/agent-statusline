@@ -119,3 +119,78 @@ fn short_agent_flag_matches_long_flag() {
     assert_eq!(short.code, Some(0));
     assert_eq!(short.stdout, long.stdout);
 }
+
+#[test]
+fn agy_fixture_renders_without_cache_segment() {
+    let payload = fixture("agy-statusline.json");
+    for flag in [
+        ["--agent", "agy"],
+        ["-a", "agy"],
+        ["--agent", "antigravity"],
+    ] {
+        let out = run(&[flag[0], flag[1], "--no-color"], &[], &payload);
+        assert_eq!(out.code, Some(0), "{flag:?}");
+        assert_eq!(
+            out.stdout, "Gemini Carbon (Medium) | 15.2k / 1M (1%)\n",
+            "{flag:?}"
+        );
+    }
+}
+
+#[test]
+fn agy_edge_fixtures_render() {
+    let cases = [
+        (
+            "agy-before-first-response.json",
+            "Model not known | 0 / ?\n",
+        ),
+        (
+            "agy-unknown-window.json",
+            "Gemini Carbon (Medium) | 15.2k / ?\n",
+        ),
+        (
+            "agy-large-context.json",
+            "Gemini Carbon (Medium) | 240k / 1M (23%)\n",
+        ),
+    ];
+    for (name, expected) in cases {
+        let out = run(&["-a", "agy", "--no-color"], &[], &fixture(name));
+        assert_eq!(out.code, Some(0), "{name}");
+        assert_eq!(out.stdout, expected, "{name}");
+    }
+}
+
+#[test]
+fn agy_bad_input_degrades_with_exit_zero() {
+    let oversize = vec![b' '; 1024 * 1024 + 1];
+    let cases: [(&str, &[u8]); 5] = [
+        ("empty", b""),
+        ("invalid utf-8", &[0xff, 0xfe, 0xfd]),
+        ("malformed json", b"{\"model\": "),
+        ("not an object", b"[1, 2]"),
+        ("oversize", &oversize),
+    ];
+    for (name, input) in cases {
+        let out = run(&["-a", "agy"], &[], input);
+        assert_eq!(out.code, Some(0), "{name}");
+        assert_eq!(out.stdout, format!("{DEGRADED}\n"), "{name}");
+    }
+}
+
+#[test]
+fn agy_empty_object_renders_fallbacks() {
+    let out = run(&["-a", "agy", "--no-color"], &[], b"{}");
+    assert_eq!(out.code, Some(0));
+    assert_eq!(out.stdout, "Model not known | Context not known\n");
+}
+
+#[test]
+fn agy_honours_no_color_environment() {
+    let payload = fixture("agy-large-context.json");
+    assert!(run(&["-a", "agy"], &[], &payload).stdout.contains('\x1b'));
+    assert!(
+        !run(&["-a", "agy"], &[("NO_COLOR", "1")], &payload)
+            .stdout
+            .contains('\x1b')
+    );
+}

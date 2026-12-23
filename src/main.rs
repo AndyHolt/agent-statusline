@@ -4,8 +4,8 @@ use std::io::{self, Read, Write};
 use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use agent_statusline::DEGRADED_LINE;
 use agent_statusline::render::Style;
+use agent_statusline::{Agent, DEGRADED_LINE};
 use anyhow::Context;
 use clap::{Parser, ValueEnum};
 
@@ -16,6 +16,18 @@ const MAX_INPUT_BYTES: u64 = 1024 * 1024;
 enum AgentKind {
     /// Claude Code status line JSON.
     Claude,
+    /// Antigravity (`agy`) status line JSON.
+    #[value(alias = "antigravity")]
+    Agy,
+}
+
+impl From<AgentKind> for Agent {
+    fn from(kind: AgentKind) -> Self {
+        match kind {
+            AgentKind::Claude => Self::Claude,
+            AgentKind::Agy => Self::Agy,
+        }
+    }
 }
 
 /// Render a status line for a coding agent from its JSON session on stdin.
@@ -56,9 +68,12 @@ fn build_line(args: &Args) -> anyhow::Result<String> {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
-    match args.agent {
-        AgentKind::Claude => Ok(agent_statusline::status_line_claude(&input, now, &style)),
-    }
+    Ok(agent_statusline::status_line(
+        args.agent.into(),
+        &input,
+        now,
+        &style,
+    ))
 }
 
 fn main() -> ExitCode {
