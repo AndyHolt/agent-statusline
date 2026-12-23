@@ -5,22 +5,12 @@
 //! treated as unknown rather than failing the whole parse. Field semantics are
 //! recorded in `docs/design.md`.
 
-use num_traits::ToPrimitive;
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use serde_json::Value;
 
+use super::lenient::{lenient, lenient_u64, non_empty};
 use crate::error::Error;
 use crate::session::{CacheState, Context, Session};
-
-/// Deserialises a field, mapping a value of the wrong type to `None`.
-fn lenient<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
-where
-    D: Deserializer<'de>,
-    T: Deserialize<'de>,
-{
-    let value = Value::deserialize(deserializer)?;
-    Ok(T::deserialize(value).ok())
-}
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
@@ -77,32 +67,6 @@ pub fn parse(input: &str) -> Result<Session, Error> {
     // non-objects, which are rejected above.
     let payload = Payload::deserialize(value)?;
     Ok(payload.into_session())
-}
-
-/// Deserialises a non-negative whole number, mapping anything else to `None`.
-fn lenient_u64<'de, D>(deserializer: D) -> Result<Option<u64>, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    Ok(non_negative_integer(&Value::deserialize(deserializer)?))
-}
-
-/// A non-negative whole number, or `None`. Accepts integral floats such as
-/// `15500.0` (the payload is read permissively); never clamps or truncates.
-fn non_negative_integer(value: &Value) -> Option<u64> {
-    let number = value.as_number()?;
-    if let Some(n) = number.as_u64() {
-        return Some(n);
-    }
-    let f = number.as_f64()?;
-    // `to_u64` rejects NaN, infinities, negatives and overflow, but truncates
-    // fractions, so those are excluded first. NaN and infinities have no
-    // fractional part to compare and fall out here too.
-    if f.fract() == 0.0 { f.to_u64() } else { None }
-}
-
-fn non_empty(value: Option<String>) -> Option<String> {
-    value.filter(|s| !s.is_empty())
 }
 
 impl Payload {
