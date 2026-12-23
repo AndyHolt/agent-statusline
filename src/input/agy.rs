@@ -88,6 +88,45 @@ mod tests {
     }
 
     #[test]
+    fn fixtures() {
+        let ctx = |used, window| Context { used, window };
+        let gemini = Some(String::from("Gemini Carbon (Medium)"));
+        let cases = [
+            (
+                include_str!("../../fixtures/agy-statusline.json"),
+                gemini.clone(),
+                ctx(Some(15_194), Some(1_048_576)),
+            ),
+            (
+                include_str!("../../fixtures/agy-before-first-response.json"),
+                None,
+                ctx(Some(0), None),
+            ),
+            (
+                include_str!("../../fixtures/agy-first-response.json"),
+                gemini.clone(),
+                ctx(Some(14_736), Some(1_048_576)),
+            ),
+            (
+                include_str!("../../fixtures/agy-unknown-window.json"),
+                gemini.clone(),
+                ctx(Some(15_194), None),
+            ),
+            (
+                include_str!("../../fixtures/agy-large-context.json"),
+                gemini,
+                ctx(Some(240_000), Some(1_048_576)),
+            ),
+        ];
+        for (json, model, context) in cases {
+            let parsed = session(json);
+            assert_eq!(parsed.model, model);
+            assert_eq!(parsed.context, context);
+            assert_eq!(parsed.cache, CacheState::NotApplicable);
+        }
+    }
+
+    #[test]
     fn model_cases() {
         let label = |s: &str| Some(String::from(s));
         let cases = [

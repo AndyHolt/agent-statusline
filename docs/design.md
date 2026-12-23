@@ -128,6 +128,10 @@ Decision (2026-12-23): show the payload's own figures and compute our percentage
 
 Decision (2026-12-23): show no cache segment for Antigravity. The renderer omits the segment and its separator for `CacheState::NotApplicable`, distinct from `NotObserved` (`n/a`, "caching off or not reported"), so the line is `model | context`.
 
+### Fixtures
+
+`fixtures/agy-*.json` are sanitised from the captured payloads: only the fields the adapter reads, plus a few harmless ones (`version`, `product`, `agent_state`, `terminal_width`). `email`, paths, ids and workspace details are removed. `agy-statusline`, `agy-before-first-response` and `agy-first-response` are real captures; `agy-unknown-window` (window set to `0` with a model present) and `agy-large-context` (over 200k tokens, `exceeds_200k_tokens: true`) are constructed from a capture, because those states were not reached.
+
 ### Segment fallbacks (Antigravity)
 
 | Segment | Case | Text |

@@ -1,0 +1,25 @@
+{
+  "model": {
+    "id": "Gemini Carbon (Medium)",
+    "display_name": "Gemini Carbon (Medium)",
+    "effort": "medium"
+  },
+  "version": "1.6.1",
+  "context_window": {
+    "total_input_tokens": 14736,
+    "total_output_tokens": 26,
+    "context_window_size": 1048576,
+    "used_percentage": 2.8781250000000003,
+    "remaining_percentage": 97.121875,
+    "current_usage": {
+      "input_tokens": 10554,
+      "output_tokens": 26,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0
+    }
+  },
+  "exceeds_200k_tokens": false,
+  "product": "antigravity",
+  "agent_state": "idle",
+  "terminal_width": 124
+}
