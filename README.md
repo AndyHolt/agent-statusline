@@ -12,7 +12,13 @@ Opus | 15.5k / 200k (8%) | 🔥 4:12
 
 - Model in use
 - Context window: used / available, with the percentage of the window
-- Prompt cache: 🔥 hot with time remaining, ❄️ cold, `n/a` when caching is not observed, or `no cache yet`
+- Prompt cache (Claude Code only): 🔥 hot with time remaining, ❄️ cold, `n/a` when caching is not observed, or `no cache yet`
+
+For Antigravity the line has no cache segment, because it reports no cache expiry:
+
+```text
+Gemini Carbon (Medium) | 15.2k / 1M (1%)
+```
 
 Anything the payload does not report is shown as unknown rather than as zero. Claude Code reports the cache expiry time to status line commands (`prompt_cache.expires_at`), so no transcript parsing is needed. See [`docs/design.md`](docs/design.md).
 
@@ -21,12 +27,12 @@ If stdin is empty, not UTF-8, not a JSON object or larger than 1 MiB, the output
 ## Usage
 
 ```text
-agent-statusline [-a|--agent claude] [--no-color] < payload.json
+agent-statusline [-a|--agent claude|agy] [--no-color] < payload.json
 ```
 
 | Option | Meaning |
 |---|---|
-| `-a`, `--agent <agent>` | Coding agent that produced the input. Only `claude` (the default) is supported. |
+| `-a`, `--agent <agent>` | Coding agent that produced the input: `claude` (the default) or `agy` (Antigravity; `antigravity` is accepted as an alias). |
 | `--no-color` | Disable ANSI colour. |
 
 Colour is on by default and is disabled by `--no-color` or by a non-empty `NO_COLOR` environment variable. The hot and cold symbols are not colour and are always shown. There is no config file yet; segment order and thresholds are fixed.
@@ -66,6 +72,26 @@ Add this to `~/.claude/settings.json`:
 ```
 
 Claude Code runs the command with its own environment, which may not include your shell's `PATH` (for example when launched from the desktop app). If the status line is blank, use the absolute path, such as `~/.cargo/bin/agent-statusline`.
+
+## Setup (Antigravity)
+
+Add this to `~/.gemini/antigravity-cli/settings.json`:
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "agent-statusline --agent agy"
+  }
+}
+```
+
+Notes:
+
+- As for Claude Code, use the absolute path (such as `~/.cargo/bin/agent-statusline`, which agy expands) if the status line is blank. After 30 consecutive failures agy disables the line for the session (`/statusline enable` retries).
+- There is no refresh timer. agy runs the command when its state changes, at most once every 300 ms.
+- The percentage is of the model's context window as agy reports it (1M for current Gemini models). agy's own `/context` measures against its auto-compaction ceiling (512k by default), so its percentage is higher. See [`docs/design.md`](docs/design.md).
+- agy's built-in `context` indicator stays visible alongside a custom line. Turn it off under `usageIndicators` in the same file to avoid showing the figure twice.
 
 ## Development
 

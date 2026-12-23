@@ -27,6 +27,12 @@ Status: v0.1 feature-complete.
 
 `make deny` passes with the final dependency set.
 
+## v0.2: Antigravity
+
+- [x] Antigravity (`agy`) adapter: model and context window, `--agent agy` (alias `antigravity`)
+- [x] No cache segment for Antigravity: its payload has no cache expiry and Gemini caching is implicit, so a hot/cold state cannot be given honestly (`CacheState::NotApplicable`)
+- [ ] Candidate: a `>200k` warning segment from `exceeds_200k_tokens`, once a payload with the field `true` is captured and its cost meaning is confirmed
+
 ## CI follow-ups
 
 - [ ] Re-enable `macos-latest` in the `build-test` matrix in `.github/workflows/ci.yml`. It was dropped because GitHub-hosted macOS arm64 runners have had a capacity shortage since Nov 2026 (jobs cancelled after 15 minutes without a runner; see actions/runner-images#15291). Until then nothing builds on macOS, which matters for a local-machine tool. If capacity stays poor, run macOS on a schedule or on `main` only, not as a PR check.
@@ -35,6 +41,5 @@ Status: v0.1 feature-complete.
 
 - TOML config: segment order, formats, thresholds, styles
 - More segments: git branch, cost, rate limits, effort, worktree
-- Antigravity adapter (cache source to be determined)
 - Pi adapter (TypeScript extension shim)
 - Release automation and install instructions (cargo-dist or similar)
