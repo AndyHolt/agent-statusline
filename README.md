@@ -25,7 +25,7 @@ agent-statusline [--input claude] [--no-color] < payload.json
 ```
 
 | Option | Meaning |
-|---|---|
+|---+---|
 | `--input <agent>` | Agent that produced the input. Only `claude` (the default) is supported. |
 | `--no-color` | Disable ANSI colour. |
 
@@ -36,14 +36,24 @@ Colour is on by default and is disabled by `--no-color` or by a non-empty `NO_CO
 The status line runs on every refresh, so it has to be cheap. Measured with `make bench` (hyperfine, release build) on an Apple M5 Pro, macOS 27.3:
 
 | Command | Mean | Memory |
-|---|---|---|
+|---+---+---|
 | `/usr/bin/true` (process start-up floor) | 2.0 ms | 1.0 MiB |
 | `agent-statusline` | 2.1 ms | 1.9 MiB |
 | Shell script it replaces | 30.2 ms | 4.8 MiB |
 
 That is about 14× faster and 2.5× less memory than the shell script, and within 0.1 to 0.2 ms of a process that does nothing. The gain comes from the approach as much as the language: the shell script forked `jq`, `tail` and `date` and scanned the end of the transcript on every refresh, whereas this reads the cache expiry Claude Code already supplies. See [`docs/roadmap.md`](docs/roadmap.md) for the method and caveats.
 
+## Install
+
+```bash
+make install   # cargo install --path . --locked --force
+```
+
+This builds a release binary and copies it to `~/.cargo/bin/agent-statusline`, so make sure `~/.cargo/bin` is on your `PATH`. Re-run `make install` to upgrade; remove it with `cargo uninstall agent-statusline`.
+
 ## Setup (Claude Code)
+
+Add this to `~/.claude/settings.json`:
 
 ```json
 {
@@ -54,6 +64,8 @@ That is about 14× faster and 2.5× less memory than the shell script, and withi
   }
 }
 ```
+
+Claude Code runs the command with its own environment, which may not include your shell's `PATH` (for example when launched from the desktop app). If the status line is blank, use the absolute path, such as `~/.cargo/bin/agent-statusline`.
 
 ## Development
 
