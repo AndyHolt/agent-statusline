@@ -11,7 +11,9 @@ pub mod session;
 pub const DEGRADED_LINE: &str = "statusline: [could not read data]";
 
 /// A coding agent whose status line payload can be rendered.
+// `EnumIter` lets tests cover every variant without a hand-kept list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(test, derive(strum::EnumIter))]
 pub enum Agent {
     /// Claude Code.
     Claude,
@@ -42,8 +44,7 @@ pub fn status_line(agent: Agent, input: &[u8], now: u64, style: &render::Style) 
 mod tests {
     use super::*;
     use render::Style;
-
-    const AGENTS: [Agent; 2] = [Agent::Claude, Agent::Agy];
+    use strum::IntoEnumIterator;
 
     #[test]
     fn unreadable_input_degrades() {
@@ -56,7 +57,7 @@ mod tests {
             b"null",
             &[0xff, 0xfe, b'{'],
         ];
-        for agent in AGENTS {
+        for agent in Agent::iter() {
             for case in cases {
                 assert_eq!(
                     status_line(agent, case, 0, &style),
@@ -69,7 +70,7 @@ mod tests {
 
     #[test]
     fn empty_object_renders_fallbacks_not_degraded_line() {
-        for agent in AGENTS {
+        for agent in Agent::iter() {
             let line = status_line(agent, b"{}", 0, &Style::default());
             assert_ne!(line, DEGRADED_LINE);
             assert!(line.contains("not known"), "{line}");
