@@ -79,9 +79,70 @@ Segment fallback wording (constants in the renderer, covered by tests):
 
 ## Antigravity CLI (`agy`)
 
-Docs: <https://antigravity.google/docs/cli/statusline/>
+Sources, read 2026-12-23: <https://antigravity.google/docs/cli/statusline/>, the official example <https://github.com/google-antigravity/antigravity-cli/blob/main/examples/statusline/statusline.sh>, the Gemini API caching docs <https://aistudio.google.com/docs/caching>, and real payloads captured from `agy` 1.6.1 (three turns, Gemini Carbon). Re-check when implementing changes; the payload has already changed between 1.5.x and 1.6.x.
 
-Command hook with the same shape as Claude Code: `statusLine` in `~/.gemini/antigravity-cli/settings.json`, JSON on stdin, `sh -c`, 300 ms throttle, killed after 5 s, no timer. The payload mirrors Claude's `model` and `context_window`. It has **no `prompt_cache`**, so a cache countdown needs another source (transcript at `transcript_path`, or state kept between runs). The transcript format has not been verified.
+### Configuration and execution
+
+- User-level file only: `~/.gemini/antigravity-cli/settings.json`. The docs mention no project-level file or merge rules.
+- Block: `{ "statusLine": { "type": "command", "command": "agent-statusline --agent agy" } }`. Properties: `command`, `type` (`"command"` only, optional), `padding` (integer, blank lines above), `enabled` (default `true`), `stack_with_default` (default `false`: show our line below the built-in one instead of replacing it). `statusLine` must be an object.
+- `sh -c` on Unix; a leading `~` in `command` expands to the home directory. It runs when agent state changes, at most once per 300 ms; a run over 5 s is killed; after 30 consecutive failures the line is disabled for the session (`/statusline enable` retries). **There is no timer**, unlike Claude's `refreshInterval`.
+- Multi-line output and ANSI colour are supported.
+- The built-in `usageIndicators` (`context`, `quota`, `reset`) live in the same file. `context` stays visible with a custom line, so users may want it off to avoid a duplicate.
+
+### Field semantics and segment fallbacks
+
+"Observed" means seen in the captured 1.6.1 payloads. Rows marked *unspecified* are not covered by the docs.
+
+| Field | Absent / `null` | Zero / empty | Notes |
+|---|---|---|---|
+| `model` | `null` until a model is selected (observed) | n/a | Object with `id`, `display_name` and optional `effort`. |
+| `model.display_name`, `model.id` | *unspecified* => unknown | empty string => unknown | Same preference as Claude: `display_name`, then `id`. Observed: both equal `Gemini Carbon (Medium)`. |
+| `context_window.context_window_size` | *unspecified* => window unknown | **`0` means unknown** (docs: "`0` if unknown"; observed `0` before a model is selected) | The model's maximum (observed 1,048,576). Differs from Claude, where `0` is a value. |
+| `context_window.total_input_tokens` | *unspecified* => used unknown | `0` before the first response (observed) | The **live context**, not a cumulative total: it grew 14,736, 14,820, 14,970, 15,194 over three turns and matched `/context` (15.2k). Used for "used". |
+| `context_window.used_percentage` | *unspecified* | `0` before the first response | **Not used.** Measured against agy's auto-compaction ceiling, not `context_window_size` (see below). |
+| `context_window.current_usage` | `null` before the first response (docs, observed) | n/a | Per-response token counts; includes cache fields. **Not used.** |
+| `exceeds_200k_tokens` | `null` before the first response (observed) | `false` observed | Bool. Meaning for cost is unverified. **Not used.** |
+| `transcript_path` | *unspecified* | n/a | The file may not exist yet and was reported wrong in some versions. Format undocumented. **Not used.** |
+| `email` | absent early (observed) | n/a | Personal data. Never rendered, logged or stored in fixtures. |
+
+Other fields seen but not read: `cwd`, `session_id`, `conversation_id`, `conversation_title`, `workspace`, `version`, `product`, `agent_state`, `sandbox`, `plan_tier`, `terminal_width`; documented: `agent`, `quota`, `vcs`, `cycle_mode`, `subagents`, `artifact_count`, `pending_input_count`, `tool_confirmation_pending`, `task_count`, `vim`, `cost`. Candidates for later segments.
+
+Derived rules for the Antigravity adapter:
+
+- **Model:** as for Claude.
+- **Context:** `used` is `total_input_tokens`; `window` is `context_window_size`, with absent, `null` and `0` all unknown. Both are shown as returned.
+- **Cache:** always `NotApplicable`; no cache segment is rendered.
+- Numeric fields are read as for Claude (see "Parse, don't validate"): non-negative whole numbers, otherwise unknown.
+
+### Context window: 1M window, 512k compaction ceiling
+
+`context_window_size` is the model maximum (1,048,576), but `used_percentage` is measured against agy's auto-compaction ceiling: `15194 / 512000 = 2.9676%`, which is what the payload reported, and `/context` showed `15.2k/512.0k tokens (3.0%)`. The ceiling is undocumented in the status line docs. User reports on the agy issue tracker say it was about 256k in early versions, is 512k by default now, can be moved with `AGY_CLI_AUTO_COMPACT_OVERRIDE` and can silently fall back to the default after a resume or tier refresh, and that `used_percentage` is uncapped (over 100% when compaction fails to fire). References: [#1245](https://github.com/google-antigravity/antigravity-cli/issues/1245), [#1953](https://github.com/google-antigravity/antigravity-cli/issues/1953), [#2028](https://github.com/google-antigravity/antigravity-cli/issues/2028), [#2652](https://github.com/google-antigravity/antigravity-cli/issues/2652).
+
+Decision (2026-12-23): show the payload's own figures and compute our percentage from them, so the line reads `15.2k / 1.0M (1%)` where `/context` reads 3%. We do not derive a window from `used_percentage`: the ceiling is a moving, undocumented value. The README says the percentage is of the model window, not of agy's compaction threshold.
+
+### Cache: there is no `prompt_cache`
+
+- The payload has no `warm`, `expires_at` or `ttl`. Antigravity talks to Gemini, which uses implicit caching: the docs state it "is opportunistic and offers no guaranteed retention window". A hot/cold countdown cannot be computed honestly, and a hard-coded TTL would repeat the mistake recorded against the legacy shell script above.
+- `current_usage.cache_read_input_tokens` is the only cache evidence (non-zero from the second response in the capture). `cache_creation_input_tokens` was `0` throughout, and a community renderer reports upstream `agy` does not populate it. A token count from the last response is not the hot/cold signal this segment exists to give.
+- The transcript is not used. Its format is undocumented, `transcript_path` has been wrong in some versions, and reading it would break the "no transcript scanning" rule on a guess. The on-disk conversation store in `~/.gemini/antigravity-cli/conversations/` is SQLite, not a text transcript.
+
+Decision (2026-12-23): show no cache segment for Antigravity. The renderer omits the segment and its separator for `CacheState::NotApplicable`, distinct from `NotObserved` (`n/a`, "caching off or not reported"), so the line is `model | context`.
+
+### Segment fallbacks (Antigravity)
+
+| Segment | Case | Text |
+|---|---|---|
+| Model | known / unknown | the label / `Model not known` |
+| Context | as for Claude | `15.2k / 1.0M (1%)`, `15.2k / ?`, `Context not known` |
+| Cache | always | omitted |
+
+### `exceeds_200k_tokens`
+
+Not used. Some Gemini Pro models charge more for prompts over 200k tokens ([pricing](https://ai.google.dev/gemini-api/docs/pricing)), but nothing links that to agy quota, the model in the capture is unidentified, and the field has only been seen as `null` and `false`. A `>200k` warning segment is a candidate for later, once a payload with the field set to `true` has been captured.
+
+### Flag value
+
+`--agent agy`, matching the decision below, with `antigravity` accepted as an alias.
 
 ## Pi
 
