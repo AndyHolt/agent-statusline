@@ -90,7 +90,7 @@ Pi has no command-based status line as far as we could verify. It uses TypeScrip
 ## Decisions
 
 - **Parse, don't validate:** the payloads agents pass in are not stable, so adapters make no assumptions about the type or shape of any field and accept the widest, most general forms (for example integral floats where an integer is expected, `null`, or a value of the wrong type). All of that tolerance lives at the input boundary: each adapter turns the payload into narrowly typed, well-defined values (`Option<u64>`, enums, non-empty labels) once, during deserialisation. Code beyond the adapter, including the `Session` model and the renderer, receives only those types and never re-checks raw input. Anything that cannot be read as the expected type becomes unknown (`None`), never a clamped or guessed value.
-- **Internal model:** a normalised `Session` struct, populated by one input adapter per agent (`--input claude|agy|pi`). Claude first.
+- **Internal model:** a normalised `Session` struct, populated by one input adapter per agent (`--agent claude|agy|pi`). Claude first.
 - **Crates:** `clap` (derive), `serde` + `serde_json`, `toml`, `thiserror`/`anyhow`. Hand-rolled ANSI, honouring `NO_COLOR`. `std::time::SystemTime`, no `chrono`.
 - **Release profile:** fat LTO, one codegen unit, `panic = "abort"`, stripped.
 - **Config:** starship-style TOML, schema to be designed in its own plan.

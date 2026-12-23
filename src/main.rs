@@ -13,7 +13,7 @@ use clap::{Parser, ValueEnum};
 const MAX_INPUT_BYTES: u64 = 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
-enum InputKind {
+enum AgentKind {
     /// Claude Code status line JSON.
     Claude,
 }
@@ -22,9 +22,9 @@ enum InputKind {
 #[derive(Debug, Parser)]
 #[command(version)]
 struct Args {
-    /// Agent that produced the input.
-    #[arg(long, value_enum, default_value_t = InputKind::Claude)]
-    input: InputKind,
+    /// Coding agent that produced the input.
+    #[arg(short, long, value_enum, default_value_t = AgentKind::Claude)]
+    agent: AgentKind,
 
     /// Disable ANSI colour (also disabled when `NO_COLOR` is set and not empty).
     #[arg(long)]
@@ -56,8 +56,8 @@ fn build_line(args: &Args) -> anyhow::Result<String> {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
-    match args.input {
-        InputKind::Claude => Ok(agent_statusline::status_line_claude(&input, now, &style)),
+    match args.agent {
+        AgentKind::Claude => Ok(agent_statusline::status_line_claude(&input, now, &style)),
     }
 }
 
