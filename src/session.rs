@@ -30,6 +30,8 @@ pub enum CacheState {
     Unknown,
     /// Caching is off, or the provider does not report it.
     NotObserved,
+    /// The agent has no prompt cache state to report, so there is no segment.
+    NotApplicable,
     /// The cached prefix has expired or was never written.
     Cold,
     /// The cached prefix is within its TTL.

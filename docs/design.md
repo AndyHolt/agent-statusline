@@ -118,7 +118,7 @@ Derived rules for the Antigravity adapter:
 
 `context_window_size` is the model maximum (1,048,576), but `used_percentage` is measured against agy's auto-compaction ceiling: `15194 / 512000 = 2.9676%`, which is what the payload reported, and `/context` showed `15.2k/512.0k tokens (3.0%)`. The ceiling is undocumented in the status line docs. User reports on the agy issue tracker say it was about 256k in early versions, is 512k by default now, can be moved with `AGY_CLI_AUTO_COMPACT_OVERRIDE` and can silently fall back to the default after a resume or tier refresh, and that `used_percentage` is uncapped (over 100% when compaction fails to fire). References: [#1245](https://github.com/google-antigravity/antigravity-cli/issues/1245), [#1953](https://github.com/google-antigravity/antigravity-cli/issues/1953), [#2028](https://github.com/google-antigravity/antigravity-cli/issues/2028), [#2652](https://github.com/google-antigravity/antigravity-cli/issues/2652).
 
-Decision (2026-12-23): show the payload's own figures and compute our percentage from them, so the line reads `15.2k / 1.0M (1%)` where `/context` reads 3%. We do not derive a window from `used_percentage`: the ceiling is a moving, undocumented value. The README says the percentage is of the model window, not of agy's compaction threshold.
+Decision (2026-12-23): show the payload's own figures and compute our percentage from them, so the line reads `15.2k / 1M (1%)` where `/context` reads 3%. We do not derive a window from `used_percentage`: the ceiling is a moving, undocumented value. The README says the percentage is of the model window, not of agy's compaction threshold.
 
 ### Cache: there is no `prompt_cache`
 
@@ -133,7 +133,7 @@ Decision (2026-12-23): show no cache segment for Antigravity. The renderer omits
 | Segment | Case | Text |
 |---|---|---|
 | Model | known / unknown | the label / `Model not known` |
-| Context | as for Claude | `15.2k / 1.0M (1%)`, `15.2k / ?`, `Context not known` |
+| Context | as for Claude | `15.2k / 1M (1%)`, `15.2k / ?`, `Context not known` |
 | Cache | always | omitted |
 
 ### `exceeds_200k_tokens`
