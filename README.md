@@ -25,7 +25,7 @@ agent-statusline [--input claude] [--no-color] < payload.json
 ```
 
 | Option | Meaning |
-|---+---|
+|---|---|
 | `--input <agent>` | Agent that produced the input. Only `claude` (the default) is supported. |
 | `--no-color` | Disable ANSI colour. |
 
@@ -36,7 +36,7 @@ Colour is on by default and is disabled by `--no-color` or by a non-empty `NO_CO
 The status line runs on every refresh, so it has to be cheap. Measured with `make bench` (hyperfine, release build) on an Apple M5 Pro, macOS 27.3:
 
 | Command | Mean | Memory |
-|---+---+---|
+|---|---|---|
 | `/usr/bin/true` (process start-up floor) | 2.0 ms | 1.0 MiB |
 | `agent-statusline` | 2.1 ms | 1.9 MiB |
 | Shell script it replaces | 30.2 ms | 4.8 MiB |
