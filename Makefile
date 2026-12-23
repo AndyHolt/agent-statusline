@@ -4,12 +4,13 @@ PREK  ?= prek
 CARGO ?= cargo
 FIXTURE ?= fixtures/claude-statusline.json
 
-.PHONY: help setup build release run test fmt lint check deny bench clean
+.PHONY: help setup build release install run test fmt lint check deny bench clean
 help:
 	@printf '%s\n' \
 		'make setup    Validate the hook config and install the Git hook' \
 		'make build    Debug build' \
 		'make release  Optimised build (target/release/agent-statusline)' \
+		'make install  Install the release binary with cargo install (to ~/.cargo/bin)' \
 		'make run      Run against $(FIXTURE) (override FIXTURE=, pass ARGS=)' \
 		'make test     Run the tests' \
 		'make fmt      Format Rust source' \
@@ -28,6 +29,10 @@ build:
 
 release:
 	$(CARGO) build --locked --release
+
+# --force reinstalls even when the version is unchanged, so local edits always land.
+install:
+	$(CARGO) install --path . --locked --force
 
 run:
 	$(CARGO) run --locked --quiet -- $(ARGS) < $(FIXTURE)
